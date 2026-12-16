@@ -1,15 +1,16 @@
 # Claims EDI Specification
 
 **Inbound | Structured Format**  
-Transmission from Partner Organization to Empara
+Transmission from Partner Organization to Opyn Engage
 
 ## Revision History
 
-| Version                                                                                                                           | Last Updated       |
-|-----------------------------------------------------------------------------------------------------------------------------------|--------------------|
-| 1.2                                                                                                                               | July 28, 2026       |
-| 1.1                                                                                                                               | September 24, 2025 |
-| [1.0](https://github.com/empara-io/data-interop/blob/inbound-claims-structured_v1.0/claims/docs/inbound-claim-spec-structured.md) | August 20, 2025    |
+| Version                                                                                                                           | Change Summary                                                                                                | Last Updated       |
+| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------ |
+| 1.3                                                                                                                               | Updated destination path                                                                                      | December 16, 2026  |
+| 1.2                                                                                                                               | Added an optional second identifier for each billing and performing provider                                  | July 28, 2026      |
+| 1.1                                                                                                                               | Defined `header_paymentAmount` as the amount payable after adjustment and removed `item_adjudicationDecision` | September 24, 2025 |
+| [1.0](https://github.com/empara-io/data-interop/blob/inbound-claims-structured_v1.0/claims/docs/inbound-claim-spec-structured.md) |                                                                                                               | August 20, 2025    |
 
 ## Table of Contents
 
@@ -47,39 +48,37 @@ Transmission from Partner Organization to Empara
 
 ## Introduction
 
-The purpose of this document is to outline the standard schemas and semantics for Empara's claims files for trading partners providing claims data. This includes general information and procedures regarding claims data exchange and integration. This document uses the terms "**MUST**", "**MUST NOT**", "**SHOULD**", "**SHOULD NOT**", and "**MAY**" as defined by [RFC 2119](https://datatracker.ietf.org/doc/html/rfc2119) to indicate requirement levels.
+The purpose of this document is to outline the standard schemas and semantics for Opyn's claims files for trading partners providing claims data. This includes general information and procedures regarding claims data exchange and integration. This document uses the terms "**MUST**", "**MUST NOT**", "**SHOULD**", "**SHOULD NOT**", and "**MAY**" as defined by [RFC 2119](https://datatracker.ietf.org/doc/html/rfc2119) to indicate requirement levels.
 
-This document specifies data integration requirements for two file types: claim request files and claim response files. It includes details on file transmission protocoles, directory structures, naming conventions, and file types. It also provides the schema required for both file types, and describes how rows in a file correspond to entities within Empara's system, including entity identification and lifecycle statuses.
+This document specifies data integration requirements for two file types: claim request files and claim response files. It includes details on file transmission protocoles, directory structures, naming conventions, and file types. It also provides the schema required for both file types, and describes how rows in a file correspond to entities within Opyn's system, including entity identification and lifecycle statuses.
 
 ## Definition of Terms
 
-- **Trading partner**: A business entity that works with Empara to provide claims data. This can be a client of Empara or an organization providing services on behalf of a client.
-- **Data provider**: A trading partner that provides data to Empara, such as claims, eligibility, or accumulators, via EDI or an API.
+- **Trading partner**: A business entity that works with Opyn to provide claims data. This can be a client of Opyn or an organization providing services on behalf of a client.
+- **Data provider**: A trading partner that provides data to Opyn, such as claims, eligibility, or accumulators, via EDI or an API.
 - **The Sender**: A term used in this document to refer to the data provider sending claims file according to this specification.
 
 ## Data Exchange
 
-All files **MUST** be exchanged via SFTP. It is **RECOMMENDED** to use an SFTP server hosted by Empara as the exchange point, but connections to a partner-hosted SFTP server can be accommodated if necessary.
+All files **MUST** be exchanged via SFTP. It is **RECOMMENDED** to use an SFTP server hosted by Opyn as the exchange point, but connections to a partner-hosted SFTP server can be accommodated if necessary.
 
 ### SFTP Path Structure
 
-When using Empara's SFTP server, the following path structure **MUST** be used:
+When using Opyn's SFTP server, the following path structure **MUST** be used:
 
 ```text
 .
-├── fromEmpara/
+├── fromOpyn/
 │   ├── ...
-└── toEmpara/
-    ├── claimRequests/
+└── toOpyn/
+    ├── claims/
     │   ├── [prefix]_claim_requests_[YYYYMMDD].tsv
-    │   └── ...
-    ├── claimResponses/
     │   ├── [prefix]_claim_responses_[YYYYMMDD].tsv
     │   └── ...
     └── ...
 ```
 
-The directories relevant to this specification are `toEmpara/claimRequests` and `toEmpara/claimResponses`.
+Both claim request and claim response files **MUST** be delivered to the shared `toOpyn/claims/` directory.
 
 #### File Chunking
 
@@ -87,17 +86,15 @@ If a file is expected to exceed 100MB or 1 million rows, it is **RECOMMENDED** t
 
 ```text
 .
-├── fromEmpara/
+├── fromOpyn/
 │   ├── ...
-└── toEmpara/
-    ├── claimRequests/
+└── toOpyn/
+    ├── claims/
     │   ├── [prefix]_claim_requests_[YYYYMMDD]_01.tsv
     │   ├── [prefix]_claim_requests_[YYYYMMDD]_02.tsv
     │   ├── ...
     │   ├── [prefix]_claim_requests_[YYYYMMDD]_[n].tsv
     │   ├── [prefix]_claim_requests_[YYYYMMDD].ready
-    │   └── ...
-    ├── claimResponses/
     │   ├── [prefix]_claim_responses_[YYYYMMDD]_01.tsv
     │   ├── [prefix]_claim_responses_[YYYYMMDD]_02.tsv
     │   ├── ...
@@ -107,9 +104,9 @@ If a file is expected to exceed 100MB or 1 million rows, it is **RECOMMENDED** t
     └── ...
 ```
 
-If the sender chooses to split files, this **MUST** be communicated to Empara beforehand, ideally during implementation. The sender **MUST** adopt one convention for file submission (either single or chunked files) and apply it consistently. A mix of both conventions **MUST NOT** be used.
+If the sender chooses to split files, this **MUST** be communicated to Opyn beforehand, ideally during implementation. The sender **MUST** adopt one convention for file submission (either single or chunked files) and apply it consistently. A mix of both conventions **MUST NOT** be used.
 
-For split files, a `.ready` file with the same base name as the split files (without the `_[n]` index) **MUST** be sent to indicate that all file parts have been transmitted and are ready for processing. This file **SHOULD** be empty, as its contents are not read. Empara's pipelines scans each directory once per day; the scan concludes for the day once the first file (or `.ready` file) is detected.
+For split files, a `.ready` file with the same base name as the split files (without the `_[n]` index) **MUST** be sent to indicate that all file parts have been transmitted and are ready for processing. This file **SHOULD** be empty, as its contents are not read. Opyn's pipelines scans each directory once per day; the scan concludes for the day once the first file (or `.ready` file) is detected.
 
 #### Ad-hoc File Exchange
 
@@ -117,17 +114,15 @@ For file submissions that occur outside of the regular schedule, such as for err
 
 ```text
 .
-├── fromEmpara/
+├── fromOpyn/
 │   ├── ...
-└── toEmpara/
-    ├── claimRequests/
+└── toOpyn/
+    ├── claims/
     │   ├── [prefix]_claim_requests_[YYYYMMDD]_adhoc_01.tsv
     │   ├── [prefix]_claim_requests_[YYYYMMDD]_adhoc_01_reason.txt
     │   ├── ...
     │   ├── [prefix]_claim_requests_[YYYYMMDD]_adhoc_[n].tsv
     │   ├── [prefix]_claim_requests_[YYYYMMDD]_adhoc_[n]_reason.txt
-    │   └── ...
-    ├── claimResponses/
     │   ├── [prefix]_claim_responses_[YYYYMMDD]_adhoc_01.tsv
     │   ├── [prefix]_claim_responses_[YYYYMMDD]_adhoc_01_reason.txt
     │   ├── ...
@@ -143,10 +138,10 @@ If ad-hoc files need to be split, the following convention **SHOULD** be applied
 
 ```text
 .
-├── fromEmpara/
+├── fromOpyn/
 │   ├── ...
-└── toEmpara/
-    ├── claimRequests/
+└── toOpyn/
+    ├── claims/
     │   ├── [prefix]_claim_requests_[YYYYMMDD]_adhoc_01_part_01.tsv
     │   ├── [prefix]_claim_requests_[YYYYMMDD]_adhoc_01_part_02.tsv
     │   ├── ...
@@ -155,8 +150,6 @@ If ad-hoc files need to be split, the following convention **SHOULD** be applied
     │   ├── ...
     │   ├── [prefix]_claim_requests_[YYYYMMDD]_adhoc_[n]_part_[k].tsv
     │   ├── [prefix]_claim_requests_[YYYYMMDD]_adhoc_[n]_reason.txt
-    │   └── ...
-    ├── claimResponses/
     │   ├── [prefix]_claim_responses_[YYYYMMDD]_adhoc_01_part_01.tsv
     │   ├── [prefix]_claim_responses_[YYYYMMDD]_adhoc_01_part_02.tsv
     │   ├── ...
@@ -169,11 +162,11 @@ If ad-hoc files need to be split, the following convention **SHOULD** be applied
     └── ...
 ```
 
-A `.ready` file is not necessary for ad-hoc submissions, as they are not subject to automated processing. The sender **MUST** notify Empara directly via email whenever an ad-hoc file is submitted.
+A `.ready` file is not necessary for ad-hoc submissions, as they are not subject to automated processing. The sender **MUST** notify Opyn directly via email whenever an ad-hoc file is submitted.
 
 ### Naming Conventions
 
-The file naming convention is `[prefix]_[file_type]_[YYYYMMDD].tsv` for single files, and `[prefix]_[file_type]_[YYYYMMDD]_[k].tsv` for chunked files. The prefix is a unique identifier assigned to the trading partner by Empara during implementation. The `[YYYYMMDD]` portion **MUST** correspond to the date the file is transmitted.
+The file naming convention is `[prefix]_[file_type]_[YYYYMMDD].tsv` for single files, and `[prefix]_[file_type]_[YYYYMMDD]_[k].tsv` for chunked files. The prefix is a unique identifier assigned to the trading partner by Opyn during implementation. The `[YYYYMMDD]` portion **MUST** correspond to the date the file is transmitted.
 
 For example, for a company named "Contoso Benefit Administrators (CBA)" with an assigned ID of `contoso`, the file names would be `contoso_claim_requests_20250401.tsv` and `contoso_claim_responses_20250401.tsv` These files **SHOULD** include data for all relevant member groups for the implementation.
 
@@ -192,7 +185,7 @@ Once a daily file or set of daily part files have been transmitted, it **MUST NO
 The following data types are used in this specification as defined below:
 
 | Name       | Definition                                                                                                                                    |
-|---------- |--------------------------------------------------------------------------------------------------------------------------------------------- |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `STRING`   | A sequence of characters; i.e., textual data.                                                                                                 |
 | `INTEGER`  | A number that is not a fraction.                                                                                                              |
 | `NATURAL`  | A non-negative integer.                                                                                                                       |
@@ -204,9 +197,9 @@ The following data types are used in this specification as defined below:
 
 ### Datetimes & Timezones
 
-Timezone information is critical for accurate data processing. Datetime values **SHOULD** either be converted to UTC, or include a timezone offset before being sent to Empara. For example, if a procedure began at 5:00PM EST on January 5, 2025, the value received by Empara **MUST** be either `2025-01-0122:00:00Z` (UTC conversion) or `2025-01-05T17:00:00-05:00` (UTC offset included).
+Timezone information is critical for accurate data processing. Datetime values **SHOULD** either be converted to UTC, or include a timezone offset before being sent to Opyn. For example, if a procedure began at 5:00PM EST on January 5, 2025, the value received by Opyn **MUST** be either `2025-01-0122:00:00Z` (UTC conversion) or `2025-01-05T17:00:00-05:00` (UTC offset included).
 
-If the upstream system does not capture timezones for a `DATETIME` field, the sender **MUST** assign a zero time (midnight) and an appropriate timezone offset. For example, if the sender's system operates in EST and only stores a claim received date of `2025-01-05`, this value **MUST** be transmitted as `2025-01-05T05:00:00Z` or `2025-01-05T00:00:00-05:00`. This conversion method **MUST** be applied consistently across all files sent to Empara to ensure proper record matching with related data, such as eligibility files.
+If the upstream system does not capture timezones for a `DATETIME` field, the sender **MUST** assign a zero time (midnight) and an appropriate timezone offset. For example, if the sender's system operates in EST and only stores a claim received date of `2025-01-05`, this value **MUST** be transmitted as `2025-01-05T05:00:00Z` or `2025-01-05T00:00:00-05:00`. This conversion method **MUST** be applied consistently across all files sent to Opyn to ensure proper record matching with related data, such as eligibility files.
 
 ### Enumerated Types
 
@@ -215,7 +208,7 @@ If the upstream system does not capture timezones for a `DATETIME` field, the se
 Indicates the category of claim.
 
 | Value           | Description                                                                                        |
-|--------------- |-------------------------------------------------------------------------------------------------- |
+| --------------- | -------------------------------------------------------------------------------------------------- |
 | `institutional` | Hospital, clinic, and typically in-patient claims.                                                 |
 | `professional`  | Typically outpatient claims from a physician, psychologist, psychiatrist, physical therapist, etc. |
 | `pharmacy`      | Claims for pharmacy goods or services.                                                             |
@@ -224,11 +217,11 @@ Indicates the category of claim.
 
 #### Resource Status
 
-Indicates the lifecycle state of the data record within Empara's system, as distinct from the lifecycle status of the real-world claim within the adjudication process.
+Indicates the lifecycle state of the data record within Opyn's system, as distinct from the lifecycle status of the real-world claim within the adjudication process.
 
-| Value              | Description                                                                                                             |
-|------------------ |----------------------------------------------------------------------------------------------------------------------- |
-| `active`           | Indicates the claim is currently in-force.                                                                              |
+| Value              | Description                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `active`           | Indicates the claim is currently in-force.                                                                                      |
 | `entered-in-error` | The claim was sent in error. Used for data nullification. See "[Data Nullification](#data-nullification)" for more information. |
 
 #### Use
@@ -236,7 +229,7 @@ Indicates the lifecycle state of the data record within Empara's system, as dist
 Indicates the nature of the request.
 
 | Value               | Description                                                                                                                                                   |
-|------------------- |------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `claim`             | A standard claim. A request to an insurer to adjudicate the supplied charges and pay the determined benefit amount.                                           |
 | `pre-authorization` | A request to an insurer to adjudicate proposed future charges and potentially reserve funds for payment when claims for the indicated services are submitted. |
 
@@ -245,7 +238,7 @@ Indicates the nature of the request.
 The party to be reimbursed for the cost of the products or services.
 
 | Value         | Description                                          |
-|------------- |---------------------------------------------------- |
+| ------------- | ---------------------------------------------------- |
 | `subscriber`  | The subscriber will be reimbursed.                   |
 | `beneficiary` | The beneficiary (member/patient) will be reimbursed. |
 | `provider`    | Any benefit payable will be paid to the provider.    |
@@ -256,7 +249,7 @@ The party to be reimbursed for the cost of the products or services.
 The outcome of processing.
 
 | Value      | Description                                                                                 |
-|---------- |------------------------------------------------------------------------------------------- |
+| ---------- | ------------------------------------------------------------------------------------------- |
 | `queued`   | The claim/pre-auth/pre-determination has been received, but processing has not begun.       |
 | `complete` | Processing has completed without errors.                                                    |
 | `error`    | One or more errors have been detected in the claim.                                         |
@@ -267,7 +260,7 @@ The outcome of processing.
 The result of the adjudication.
 
 | Value      | Description                                                               |
-|---------- |------------------------------------------------------------------------- |
+| ---------- | ------------------------------------------------------------------------- |
 | `denied`   | The claim or services are not approved for any payment. I.e., 'rejected'. |
 | `approved` | The claim or services are approved for the submitted amounts.             |
 | `partial`  | The claim or services are approved at an amount less than submitted.      |
@@ -316,66 +309,66 @@ Columns corresponding to fields with a `NO` requirement level **MAY** be exclude
 
 To enhance readability and reduce redundancy, some fields in the schema table are presented in a condensed format. For example, a field named "`item_note_1` - `4`," actually represents four distinct fields, with names: `item_note_1`, `item_note_2`, `item_note_3`, and `item_note_4`. All fields presented with this condensed representation share the same data type, requirement level, and definition. This denormalization is necessary for the schema to adhere to a structured format. As an alternative, a JSON Lines schema is available upon request for senders who would prefer a semi-structured format.
 
-| Name                               | Data Type               | Required? | Description                                                                                                                                                                              |
-|---------------------------------- |----------------------- |--------- |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `_sourceClaimKey`                  | `STRING`                | `NO`      | The primary key of the claim entity (header) within the partner's system. This **MUST NOT** be the claim id/number.                                                                      |
-| `claimId`                          | `STRING`                | `YES`     | The unique business identifier for the claim, as assigned or designated by the partner. Typically the claim number.                                                                      |
-| `claimNo`                          | `STRING`                | `YES`     | The claim number for tracking, recognized by all parties using the claim.                                                                                                                |
-| `seq`                              | `NATURAL`               | `YES`     | A sequential identifier for the line item within a claim (i.e., the line number).                                                                                                        |
-| `createdAt`                        | `DATETIME`              | `YES`     | The date and time that the claim was drafted.                                                                                                                                            |
-| `memberGroupId`                    | `STRING`                | `YES`     | The ID of the member groups. This **MUST** match the group ID in the eligibility file.                                                                                                   |
-| `groupPlanId`                      | `STRING`                | `YES`     | The ID of the benefit plan. This **MUST** match the plan ID in the eligibility file.                                                                                                     |
-| `subscriberId`                     | `STRING`                | `YES`     | The ID of the subscriber. This **MUST** match the subscriber ID in the eligibility file.                                                                                                 |
-| `memberId`                         | `STRING`                | `YES`     | The ID of the member receiving the product or service. This **MUST** match the member ID in the eligibility file.                                                                        |
-| `point`                            | `DATETIME`              | `YES`     | A point in time, typically the date of service, used to determine the applicable coverage period.                                                                                        |
-| `header_type`                      | `ENUM(Claim Type)`      | `YES`     | See: "[Claim Type](#claim-type)"                                                                                                                                                         |
-| `header_resourceStatus`            | `ENUM(Resource Status)` | `YES`     | See: "[Resource Status](#resource-status)"                                                                                                                                                    |
-| `header_use`                       | `ENUM(Use)`             | `YES`     | See: "[Use](#use)"                                                                                                                                                                |
-| `header_eventClaimReceived`        | `DATETIME`              | `NO`      | The date when the claim processor (e.g., insurer, TPA) received the claim or pre-authorization.                                                                                          |
-| `header_providerName`              | `STRING`                | `YES`     | The display name of the provider responsible for the claim.                                                                                                                              |
-| `header_providerIdentifier`        | `STRING`                | `NO`      | The business identifier of the provider (e.g, NPI, TIN). **MUST** conform to the specified identifier system.                                                                            |
-| `header_providerIdentifierSystem`  | `STRING`                | `COND`    | **MUST** be provided if `header_providerIdenifier` is present. See ["Identifier Systems"](#identifier-systems)                                                                                   |
-| `header_providerIdentifier_2`      | `STRING`                | `NO`      | A second business identifier for the billing provider (e.g., a TIN, if `header_providerIdentifier` carries an NPI). See ["Provider Identifiers"](#provider-identifiers). **MUST** conform to the specified identifier system.                                                                            |
-| `header_providerIdentifierSystem_2`| `STRING`                | `COND`    | **MUST** be provided if `header_providerIdentifier_2` is present. See ["Identifier Systems"](#identifier-systems)                                                                                   |
-| `header_patientId`                 | `STRING`                | `NO`      | The provider-assigned identifier for the member/beneficiary.                                                                                                                             |
-| `header_payeeType`                 | `ENUM(Payee Type)`      | `NO`      | See: "[Payee Type](#payee-type)"                                                                                                                                                         |
-| `header_patientPaid`               | `MONETARY`              | `NO`      | The amount the patient has already paid to the provider, for the entire claim.                                                                                                           |
-| `header_totalCost`                 | `MONETARY`              | `YES`     | The total cost of all items in the claim.                                                                                                                                                |
-| `item_providerName`                | `STRING`                | `NO`      | The display name of the provider who rendered the service for this line item.                                                                                                            |
-| `item_providerIdentifier`          | `STRING`                | `NO`      | The business identifier of the servicing provider (e.g, NPI, TIN). **MUST** conform to the specified identifier system.                                                                  |
-| `item_providerIdentifierSystem`    | `STRING`                | `COND`    | **MUST** be provided if `item_providerIdentifier` is present. See ["Identifier Systems"](#identifier-systems)                                                                                    |
-| `item_providerIdentifier_2`        | `STRING`                | `NO`      | A second business identifier for the performing provider. See ["Provider Identifiers"](#provider-identifiers). **MUST** conform to the specified identifier system.                                                                  |
-| `item_providerIdentifierSystem_2`  | `STRING`                | `COND`    | **MUST** be provided if `item_providerIdentifier_2` is present. See ["Identifier Systems"](#identifier-systems)                                                                                    |
-| `item_diagnosisCode_1` - `5`       | `STRING`                | `NO`      | A diagnosis code assigned to the line item (e.g., an ICD-10 code). **MUST** conform to the specified code system.                                                                        |
-| `item_diagnosisCodeSystem_1` - `5` | `STRING`                | `COND`    | **MUST** be provided if `item_diagnosisCode_[k]` is given. See: "[Code Systems](#code-systems)"                                                                                            |
-| `item_diagnosisCodeDesc_1` - `5`   | `STRING`                | `COND`    | **MUST** be provided if `item_diagnosisCode_[k]` is given. A brief human-readable description of the diagnosis, which will be displayed to end-users of the Empara application.          |
-| `item_procedureCode_1` - `5`       | `STRING`                | `NO`      | A procedure performed on the patient, and applicable to the line item (e.g., a HCPCS or CPT code).                                                                                       |
-| `item_procedureCodeSystem_1` - `5` | `STRING`                | `COND`    | **MUST** be provided if `item_procedureCode_[k]` is given. See: "[Code Systems](#code-systems)"                                                                                            |
-| `item_procedureCodeDesc_1` - `5`   | `STRING`                | `COND`    | **MUST** be provided if `item_procedureCode_[k]` is given. A brief human-readable description of the procedure, which will be displayed to end-users of the Empara application.          |
-| `item_productOrServiceCode`        | `STRING`                | `NO`      | The product, service, drug, or other billing code for the item.                                                                                                                          |
-| `item_productOrServiceCodeSystem`  | `STRING`                | `COND`    | **MUST** be provided if `item_productOrServiceCode` is given. See: "[Code Systems](#code-systems)"                                                                                         |
-| `item_productOrServiceCodeDesc`    | `STRING`                | `COND`    | **MUST** be provided if `item_productOrServiceCode` is given. A brief human-readable description of the product/service, which will be displayed to end-users of the Empara application. |
-| `item_modifierCode`                | `STRING`                | `NO`      | Product or service billing modifier.                                                                                                                                                     |
-| `item_modifierCodeSystem`          | `STRING`                | `COND`    | **MUST** be provided if `item_modifierCode` is given. See: "[Code Systems](#code-systems)"                                                                                                 |
-| `item_modifierCodeDesc`            | `STRING`                | `COND`    | **MUST** be provided if `item_modifierCode` is given. A brief human-readable description of the modifier, which will be displayed to end-users of the Empara application.                |
-| `item_servicedAtDate`              | `DATE`                  | `COND`    | The date the service or product was supplied, performed, or completed. **MUST** be provided if `item_servicedAtPeriodStart` is not given.                                                |
-| `item_servicedAtPeriodStart`       | `DATETIME`              | `COND`    | The start date of when the service period. **MUST** be provided if `item_servicedAtDate` is not given.                                                                                   |
-| `item_servicedAtPeriodEnd`         | `DATETIME`              | `COND`    | The end date of when the service period. **MUST** be provided if `item_servicedAtPeriodStart` start is given                                                                             |
-| `item_locationCode`                | `STRING`                | `NO`      | The code for the place of service (e.g., a CMS POS code).                                                                                                                                |
-| `item_locationCodeSystem`          | `STRING`                | `COND`    | **MUST** be provided if `item_locationCode` is given. See: "[Code Systems](#code-systems)"                                                                                                 |
-| `item_locationCodeDesc`            | `STRING`                | `COND`    | **MUST** be provided if `item_locationCode` is given. A brief human-readable description of the location code, which will be displayed to users on the Empara application.               |
-| `item_locationAddressLine1`        | `STRING`                | `NO`      | The first address line of where the product was supplied, or service rendered.                                                                                                           |
-| `item_locationAddressLine2`        | `STRING`                | `NO`      | The second address line of where the product was supplied, or service rendered.                                                                                                          |
-| `item_locationCity`                | `STRING`                | `COND`    | **MUST** be provided if `item_locationAddressLine1` is given. The city of the address.                                                                                                   |
-| `item_locationState`               | `STRING`                | `COND`    | **MUST** be provided if `item_locationAddressLine1` is given. The state of the address.                                                                                                  |
-| `item_locationPostalCode`          | `STRING`                | `COND`    | **MUST** be provided if `item_locationAddressLine1` is given. The postal code of the address.                                                                                            |
-| `item_quantity`                    | `INTEGER`               | `NO`      | Count of units for the product or service.                                                                                                                                               |
-| `item_unitOfMeasure`               | `STRING`                | `NO`      | The unit of measure for the item quantity.                                                                                                                                               |
-| `item_unitPrice`                   | `MONETARY`              | `NO`      | Fee, charge, or cost per item.                                                                                                                                                           |
-| `item_patientPaid`                 | `MONETARY`              | `NO`      | The amount already paid by the patient to the provider.                                                                                                                                  |
-| `item_priceFactor`                 | `REAL`                  | `NO`      | The price scaling factor. Describes discounts and surcharges.                                                                                                                            |
-| `item_tax`                         | `MONETARY`              | `NO`      | The total of taxes applicable to the product or service.                                                                                                                                 |
-| `item_totalCost`                   | `MONETARY`              | `YES`     | The total cost amount of the line item.                                                                                                                                                  |
+| Name                                | Data Type               | Required? | Description                                                                                                                                                                                                                   |
+| ----------------------------------- | ----------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_sourceClaimKey`                   | `STRING`                | `NO`      | The primary key of the claim entity (header) within the partner's system. This **MUST NOT** be the claim id/number.                                                                                                           |
+| `claimId`                           | `STRING`                | `YES`     | The unique business identifier for the claim, as assigned or designated by the partner. Typically the claim number.                                                                                                           |
+| `claimNo`                           | `STRING`                | `YES`     | The claim number for tracking, recognized by all parties using the claim.                                                                                                                                                     |
+| `seq`                               | `NATURAL`               | `YES`     | A sequential identifier for the line item within a claim (i.e., the line number).                                                                                                                                             |
+| `createdAt`                         | `DATETIME`              | `YES`     | The date and time that the claim was drafted.                                                                                                                                                                                 |
+| `memberGroupId`                     | `STRING`                | `YES`     | The ID of the member groups. This **MUST** match the group ID in the eligibility file.                                                                                                                                        |
+| `groupPlanId`                       | `STRING`                | `YES`     | The ID of the benefit plan. This **MUST** match the plan ID in the eligibility file.                                                                                                                                          |
+| `subscriberId`                      | `STRING`                | `YES`     | The ID of the subscriber. This **MUST** match the subscriber ID in the eligibility file.                                                                                                                                      |
+| `memberId`                          | `STRING`                | `YES`     | The ID of the member receiving the product or service. This **MUST** match the member ID in the eligibility file.                                                                                                             |
+| `point`                             | `DATETIME`              | `YES`     | A point in time, typically the date of service, used to determine the applicable coverage period.                                                                                                                             |
+| `header_type`                       | `ENUM(Claim Type)`      | `YES`     | See: "[Claim Type](#claim-type)"                                                                                                                                                                                              |
+| `header_resourceStatus`             | `ENUM(Resource Status)` | `YES`     | See: "[Resource Status](#resource-status)"                                                                                                                                                                                    |
+| `header_use`                        | `ENUM(Use)`             | `YES`     | See: "[Use](#use)"                                                                                                                                                                                                            |
+| `header_eventClaimReceived`         | `DATETIME`              | `NO`      | The date when the claim processor (e.g., insurer, TPA) received the claim or pre-authorization.                                                                                                                               |
+| `header_providerName`               | `STRING`                | `YES`     | The display name of the provider responsible for the claim.                                                                                                                                                                   |
+| `header_providerIdentifier`         | `STRING`                | `NO`      | The business identifier of the provider (e.g, NPI, TIN). **MUST** conform to the specified identifier system.                                                                                                                 |
+| `header_providerIdentifierSystem`   | `STRING`                | `COND`    | **MUST** be provided if `header_providerIdenifier` is present. See ["Identifier Systems"](#identifier-systems)                                                                                                                |
+| `header_providerIdentifier_2`       | `STRING`                | `NO`      | A second business identifier for the billing provider (e.g., a TIN, if `header_providerIdentifier` carries an NPI). See ["Provider Identifiers"](#provider-identifiers). **MUST** conform to the specified identifier system. |
+| `header_providerIdentifierSystem_2` | `STRING`                | `COND`    | **MUST** be provided if `header_providerIdentifier_2` is present. See ["Identifier Systems"](#identifier-systems)                                                                                                             |
+| `header_patientId`                  | `STRING`                | `NO`      | The provider-assigned identifier for the member/beneficiary.                                                                                                                                                                  |
+| `header_payeeType`                  | `ENUM(Payee Type)`      | `NO`      | See: "[Payee Type](#payee-type)"                                                                                                                                                                                              |
+| `header_patientPaid`                | `MONETARY`              | `NO`      | The amount the patient has already paid to the provider, for the entire claim.                                                                                                                                                |
+| `header_totalCost`                  | `MONETARY`              | `YES`     | The total cost of all items in the claim.                                                                                                                                                                                     |
+| `item_providerName`                 | `STRING`                | `NO`      | The display name of the provider who rendered the service for this line item.                                                                                                                                                 |
+| `item_providerIdentifier`           | `STRING`                | `NO`      | The business identifier of the servicing provider (e.g, NPI, TIN). **MUST** conform to the specified identifier system.                                                                                                       |
+| `item_providerIdentifierSystem`     | `STRING`                | `COND`    | **MUST** be provided if `item_providerIdentifier` is present. See ["Identifier Systems"](#identifier-systems)                                                                                                                 |
+| `item_providerIdentifier_2`         | `STRING`                | `NO`      | A second business identifier for the performing provider. See ["Provider Identifiers"](#provider-identifiers). **MUST** conform to the specified identifier system.                                                           |
+| `item_providerIdentifierSystem_2`   | `STRING`                | `COND`    | **MUST** be provided if `item_providerIdentifier_2` is present. See ["Identifier Systems"](#identifier-systems)                                                                                                               |
+| `item_diagnosisCode_1` - `5`        | `STRING`                | `NO`      | A diagnosis code assigned to the line item (e.g., an ICD-10 code). **MUST** conform to the specified code system.                                                                                                             |
+| `item_diagnosisCodeSystem_1` - `5`  | `STRING`                | `COND`    | **MUST** be provided if `item_diagnosisCode_[k]` is given. See: "[Code Systems](#code-systems)"                                                                                                                               |
+| `item_diagnosisCodeDesc_1` - `5`    | `STRING`                | `COND`    | **MUST** be provided if `item_diagnosisCode_[k]` is given. A brief human-readable description of the diagnosis, which will be displayed to end-users of the Opyn application.                                                 |
+| `item_procedureCode_1` - `5`        | `STRING`                | `NO`      | A procedure performed on the patient, and applicable to the line item (e.g., a HCPCS or CPT code).                                                                                                                            |
+| `item_procedureCodeSystem_1` - `5`  | `STRING`                | `COND`    | **MUST** be provided if `item_procedureCode_[k]` is given. See: "[Code Systems](#code-systems)"                                                                                                                               |
+| `item_procedureCodeDesc_1` - `5`    | `STRING`                | `COND`    | **MUST** be provided if `item_procedureCode_[k]` is given. A brief human-readable description of the procedure, which will be displayed to end-users of the Opyn application.                                                 |
+| `item_productOrServiceCode`         | `STRING`                | `NO`      | The product, service, drug, or other billing code for the item.                                                                                                                                                               |
+| `item_productOrServiceCodeSystem`   | `STRING`                | `COND`    | **MUST** be provided if `item_productOrServiceCode` is given. See: "[Code Systems](#code-systems)"                                                                                                                            |
+| `item_productOrServiceCodeDesc`     | `STRING`                | `COND`    | **MUST** be provided if `item_productOrServiceCode` is given. A brief human-readable description of the product/service, which will be displayed to end-users of the Opyn application.                                        |
+| `item_modifierCode`                 | `STRING`                | `NO`      | Product or service billing modifier.                                                                                                                                                                                          |
+| `item_modifierCodeSystem`           | `STRING`                | `COND`    | **MUST** be provided if `item_modifierCode` is given. See: "[Code Systems](#code-systems)"                                                                                                                                    |
+| `item_modifierCodeDesc`             | `STRING`                | `COND`    | **MUST** be provided if `item_modifierCode` is given. A brief human-readable description of the modifier, which will be displayed to end-users of the Opyn application.                                                       |
+| `item_servicedAtDate`               | `DATE`                  | `COND`    | The date the service or product was supplied, performed, or completed. **MUST** be provided if `item_servicedAtPeriodStart` is not given.                                                                                     |
+| `item_servicedAtPeriodStart`        | `DATETIME`              | `COND`    | The start date of when the service period. **MUST** be provided if `item_servicedAtDate` is not given.                                                                                                                        |
+| `item_servicedAtPeriodEnd`          | `DATETIME`              | `COND`    | The end date of when the service period. **MUST** be provided if `item_servicedAtPeriodStart` start is given                                                                                                                  |
+| `item_locationCode`                 | `STRING`                | `NO`      | The code for the place of service (e.g., a CMS POS code).                                                                                                                                                                     |
+| `item_locationCodeSystem`           | `STRING`                | `COND`    | **MUST** be provided if `item_locationCode` is given. See: "[Code Systems](#code-systems)"                                                                                                                                    |
+| `item_locationCodeDesc`             | `STRING`                | `COND`    | **MUST** be provided if `item_locationCode` is given. A brief human-readable description of the location code, which will be displayed to users on the Opyn application.                                                      |
+| `item_locationAddressLine1`         | `STRING`                | `NO`      | The first address line of where the product was supplied, or service rendered.                                                                                                                                                |
+| `item_locationAddressLine2`         | `STRING`                | `NO`      | The second address line of where the product was supplied, or service rendered.                                                                                                                                               |
+| `item_locationCity`                 | `STRING`                | `COND`    | **MUST** be provided if `item_locationAddressLine1` is given. The city of the address.                                                                                                                                        |
+| `item_locationState`                | `STRING`                | `COND`    | **MUST** be provided if `item_locationAddressLine1` is given. The state of the address.                                                                                                                                       |
+| `item_locationPostalCode`           | `STRING`                | `COND`    | **MUST** be provided if `item_locationAddressLine1` is given. The postal code of the address.                                                                                                                                 |
+| `item_quantity`                     | `INTEGER`               | `NO`      | Count of units for the product or service.                                                                                                                                                                                    |
+| `item_unitOfMeasure`                | `STRING`                | `NO`      | The unit of measure for the item quantity.                                                                                                                                                                                    |
+| `item_unitPrice`                    | `MONETARY`              | `NO`      | Fee, charge, or cost per item.                                                                                                                                                                                                |
+| `item_patientPaid`                  | `MONETARY`              | `NO`      | The amount already paid by the patient to the provider.                                                                                                                                                                       |
+| `item_priceFactor`                  | `REAL`                  | `NO`      | The price scaling factor. Describes discounts and surcharges.                                                                                                                                                                 |
+| `item_tax`                          | `MONETARY`              | `NO`      | The total of taxes applicable to the product or service.                                                                                                                                                                      |
+| `item_totalCost`                    | `MONETARY`              | `YES`     | The total cost amount of the line item.                                                                                                                                                                                       |
 
 #### Provider Identifiers
 
@@ -421,7 +414,7 @@ Columns corresponding to fields with a `NO` requirement level **MAY** be exclude
 To enhance readability and reduce redundancy, some fields in the schema table are presented in a condensed format. For example, a field named "`item_note_1` - `4`," actually represents four distinct fields, with names: `item_note_1`, `item_note_2`, `item_note_3`, and `item_note_4`. All fields presented with this condensed representation share the same data type, requirement level, and definition. This denormalization is necessary for the schema to adhere to a structured format. As an alternative, a JSON Lines schema is available upon request for senders who would prefer a semi-structured format.
 
 | Name                                                             | Data Type               | Required? | Description                                                                                                                          |
-|---------------------------------------------------------------- |----------------------- |--------- |------------------------------------------------------------------------------------------------------------------------------------ |
+| ---------------------------------------------------------------- | ----------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `_sourceClaimResponseKey`                                        | `STRING`                | `NO`      | The primary key of the claim entity (header) within the partner's system. This **MUST NOT** be the claim id/number.                  |
 | `claimId`                                                        | `STRING`                | `YES`     | The unique business identifier for the claim by the partner. Usually the claim number.                                               |
 | `claimNo`                                                        | `STRING`                | `YES`     | The claim number for tracking, recognized by all parties using the claim.                                                            |
@@ -434,118 +427,118 @@ To enhance readability and reduce redundancy, some fields in the schema table ar
 | `memberId`                                                       | `STRING`                | `YES`     | The ID of the member receiving service/goods. Must match the member ID in the eligibility file exactly.                              |
 | `point`                                                          | `DATETIME`              | `YES`     | A point in time used to determine the period of coverage the claim falls under. Usually the date of service.                         |
 | `header_type`                                                    | `ENUM(Claim Type)`      | `YES`     | See: "[Claim Type](#claim-type)"                                                                                                     |
-| `header_resourceStatus`                                          | `ENUM(Resource Status)` | `YES`     | See: "[Resource Status](#resource-status)"                                                                                                |
-| `header_use`                                                     | `ENUM(Use)`             | `YES`     | See: "[Use](#use)"                                                                                                            |
-| `header_workflowStatusCode`                                      | `STRING`                | `NO`      | See: "[Workflow Status](#workflow-status)"                                                                                                |
-| `header_workflowStatusDisplayName`                               | `STRING`                | `COND`    | **MUST** be provided if `header_workflowStatusCode` is given. See: "[Workflow Status](#workflow-status)"                                  |
-| `header_workflowStatusDesc`                                      | `STRING`                | `COND`    | **MUST** be provided if `header_workflowStatusCode` is given. See: "[Workflow Status](#workflow-status)"                                  |
+| `header_resourceStatus`                                          | `ENUM(Resource Status)` | `YES`     | See: "[Resource Status](#resource-status)"                                                                                           |
+| `header_use`                                                     | `ENUM(Use)`             | `YES`     | See: "[Use](#use)"                                                                                                                   |
+| `header_workflowStatusCode`                                      | `STRING`                | `NO`      | See: "[Workflow Status](#workflow-status)"                                                                                           |
+| `header_workflowStatusDisplayName`                               | `STRING`                | `COND`    | **MUST** be provided if `header_workflowStatusCode` is given. See: "[Workflow Status](#workflow-status)"                             |
+| `header_workflowStatusDesc`                                      | `STRING`                | `COND`    | **MUST** be provided if `header_workflowStatusCode` is given. See: "[Workflow Status](#workflow-status)"                             |
 | `header_disposition`                                             | `STRING`                | `NO`      | A human readable description of the status of the adjudication.                                                                      |
-| `header_outcome`                                                 | `ENUM(Outcome)`         | `YES`     | See: "[Outcome](#outcome)"                                                                                                        |
-| `header_decision`                                                | `ENUM(Decision)`        | `COND`    | **MUST** be provided if `header_outcome` is `complete` or `partial`. See: "[Decision](#decision)"                                  |
+| `header_outcome`                                                 | `ENUM(Outcome)`         | `YES`     | See: "[Outcome](#outcome)"                                                                                                           |
+| `header_decision`                                                | `ENUM(Decision)`        | `COND`    | **MUST** be provided if `header_outcome` is `complete` or `partial`. See: "[Decision](#decision)"                                    |
 | `header_payeeType`                                               | `ENUM(Payee Type)`      | `NO`      | See: "[Payee Type](#payee-type)"                                                                                                     |
 | `header_paymentTypeCode`                                         | `STRING`                | `NO`      | Code for the type of payment (e.g. complete, partial, etc.)                                                                          |
-| `header_paymentTypeCodeSystem`                                   | `STRING`                | `COND`    | **MUST** be provided if `header_paymentTypeCode` is given. See: "[Code Systems](#code-systems)"                                        |
-| `header_paymentTypeCodeDesc`                                     | `STRING`                | `COND`    | **MUST** be provided if `header_paymentTypeCode` type code is given. See: "[Code Systems](#code-systems)"                              |
+| `header_paymentTypeCodeSystem`                                   | `STRING`                | `COND`    | **MUST** be provided if `header_paymentTypeCode` is given. See: "[Code Systems](#code-systems)"                                      |
+| `header_paymentTypeCodeDesc`                                     | `STRING`                | `COND`    | **MUST** be provided if `header_paymentTypeCode` type code is given. See: "[Code Systems](#code-systems)"                            |
 | `header_paymentAdjustment`                                       | `MONETARY`              | `NO`      | Total adjustments to payment unrelated to claim's adjudication.                                                                      |
 | `header_paymentAdjustmentReasonCode`                             | `STRING`                | `NO`      | Code for the reason for payment adjustment.                                                                                          |
-| `header_paymentAdjustmentReasonCodeSystem`                       | `STRING`                | `COND`    | **MUST** be provided if `header_paymentAdjustmentReasonCode` is given. See: "[Code Systems](#code-systems)"                            |
-| `header_paymentAdjustmentReasonCodeDesc`                         | `STRING`                | `COND`    | **MUST** be provided if `header_paymentAdjustmentReasonCode` is given. See: "[Code Systems](#code-systems)"                            |
+| `header_paymentAdjustmentReasonCodeSystem`                       | `STRING`                | `COND`    | **MUST** be provided if `header_paymentAdjustmentReasonCode` is given. See: "[Code Systems](#code-systems)"                          |
+| `header_paymentAdjustmentReasonCodeDesc`                         | `STRING`                | `COND`    | **MUST** be provided if `header_paymentAdjustmentReasonCode` is given. See: "[Code Systems](#code-systems)"                          |
 | `header_paymentDate`                                             | `DATE`                  | `NO`      | Estimated or actual date the payment will be issued.                                                                                 |
-| `header_paymentAmount`                                           | `MONETARY`              | `NO`      | Amount payable after adjustment.                                                                                      |
+| `header_paymentAmount`                                           | `MONETARY`              | `NO`      | Amount payable after adjustment.                                                                                                     |
 | `header_paymentIdentifier`                                       | `STRING`                | `NO`      | Business identifier for the payment                                                                                                  |
 | `item_note_1` - `4`                                              | `STRING`                | `NO`      | Note concerning adjudication. May be displayed to humans.                                                                            |
-| `item_networkCode`                                               | `STRING`                | `NO`      | Code indicating if the provider is in network. See: "[Code systems](#code-systems)"                                                    |
+| `item_networkCode`                                               | `STRING`                | `NO`      | Code indicating if the provider is in network. See: "[Code systems](#code-systems)"                                                  |
 | `item_networkCodeSystem`                                         | `STRING`                | `COND`    | **MUST** be provided if `item_networkCode` is given.                                                                                 |
 | `item_networkCodeDesc`                                           | `STRING`                | `COND`    | **MUST** be provided if `item_networkCode` is given.                                                                                 |
-| `item_reviewOutcomeDecision`                                     | `ENUM(Decision)`        | `COND`    | See: "[Decision](#decision)"                                                                                                       |
+| `item_reviewOutcomeDecision`                                     | `ENUM(Decision)`        | `COND`    | See: "[Decision](#decision)"                                                                                                         |
 | `item_reviewOutcomeReasonCode_1` - `3`                           | `STRING`                | `NO`      | Reason code for the review outcome.                                                                                                  |
-| `item_reviewOutcomeReasonCodeSystem_1` - `3`                     | `STRING`                | `COND`    | **MUST** be provided if `item_reviewOutcomeReasonCode_[k]` is given. See: "[Code Systems](#code-systems)"                              |
-| `item_reviewOutcomeReasonCodeDesc_1` - `3`                       | `STRING`                | `COND`    | **MUST** be provided if `item_reviewOutcomeReasonCode_[k]` is given. See: "[Code Systems](#code-systems)"                              |
+| `item_reviewOutcomeReasonCodeSystem_1` - `3`                     | `STRING`                | `COND`    | **MUST** be provided if `item_reviewOutcomeReasonCode_[k]` is given. See: "[Code Systems](#code-systems)"                            |
+| `item_reviewOutcomeReasonCodeDesc_1` - `3`                       | `STRING`                | `COND`    | **MUST** be provided if `item_reviewOutcomeReasonCode_[k]` is given. See: "[Code Systems](#code-systems)"                            |
 | `item_adjudicationSubmittedAmount`                               | `MONETARY`              | `COND`    | Total amount submitted for the line item. Required if claim processing is complete.                                                  |
 | `item_adjudicationCopayAmount`                                   | `MONETARY`              | `NO`      | Member copayment for the line item.                                                                                                  |
 | `item_adjudicationCopayReasonCode`                               | `STRING`                | `NO`      | Reason code for copay adjudication.                                                                                                  |
-| `item_adjudicationCopayReasonCodeSystem`                         | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationCopayReasonCode` is given. See "[Code Systems](#code-systems)"                               |
-| `item_adjudicationCopayReasonDesc`                               | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationCopayReasonCode` is given. See "[Code Systems](#code-systems)"                               |
+| `item_adjudicationCopayReasonCodeSystem`                         | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationCopayReasonCode` is given. See "[Code Systems](#code-systems)"                             |
+| `item_adjudicationCopayReasonDesc`                               | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationCopayReasonCode` is given. See "[Code Systems](#code-systems)"                             |
 | `item_adjudicationCoinsuranceAmount`                             | `MONETARY`              | `NO`      | Member coinsurance for the line item.                                                                                                |
 | `item_adjudicationCoinsuranceReasonCode`                         | `STRING`                | `NO`      | Reason code for the coinsurance adjudication.                                                                                        |
-| `item_adjudicationCoinsuranceReasonCodeSystem`                   | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationCoinsuranceReasonCode` is given. See "[Code Systems](#code-systems)"                         |
-| `item_adjudicationCoinsuranceReasonDesc`                         | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationCoinsuranceReasonCode` is given. See "[Code Systems](#code-systems)"                         |
+| `item_adjudicationCoinsuranceReasonCodeSystem`                   | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationCoinsuranceReasonCode` is given. See "[Code Systems](#code-systems)"                       |
+| `item_adjudicationCoinsuranceReasonDesc`                         | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationCoinsuranceReasonCode` is given. See "[Code Systems](#code-systems)"                       |
 | `item_adjudicationEligibleAmount`                                | `MONETARY`              | `NO`      | The amount of the charge which is considered for adjudication. a.k.a, the allowed amount.                                            |
 | `item_adjudicationEligibleReasonCode`                            | `STRING`                | `NO`      | Reason code for the eligible amount adjudication.                                                                                    |
-| `item_adjudicationEligibleReasonCodeSystem`                      | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationEligibleReasonCode` is given. See "[Code Systems](#code-systems)"                            |
-| `item_adjudicationEligibleReasonDesc`                            | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationEligibleReasonCode` is given. See "[Code Systems](#code-systems)"                            |
+| `item_adjudicationEligibleReasonCodeSystem`                      | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationEligibleReasonCode` is given. See "[Code Systems](#code-systems)"                          |
+| `item_adjudicationEligibleReasonDesc`                            | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationEligibleReasonCode` is given. See "[Code Systems](#code-systems)"                          |
 | `item_adjudicationDeductibleAmount`                              | `MONETARY`              | `NO`      | Amount deducted from eligible amount prior to adjudication.                                                                          |
 | `item_adjudicationDeductibleReasonCode`                          | `STRING`                | `NO`      | Reason code for the deductible adjudication.                                                                                         |
-| `item_adjudicationDeductibleReasonCodeSystem`                    | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"                          |
-| `item_adjudicationDeductibleReasonDesc`                          | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"                          |
+| `item_adjudicationDeductibleReasonCodeSystem`                    | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"                        |
+| `item_adjudicationDeductibleReasonDesc`                          | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"                        |
 | `item_adjudicationUnallocatedDeductibleAmount`                   | `MONETARY`              | `NO`      | Amount of deductible which could not be allocated to other line items.                                                               |
 | `item_adjudicationUnallocatedDeductibleReasonCode`               | `STRING`                | `NO`      | Reason code for the unallocated deductible adjudication.                                                                             |
-| `item_adjudicationUnallocatedDeductibleReasonCodeSystem`         | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationUnallocatedDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"               |
-| `item_adjudicationUnallocatedDeductibleReasonDesc`               | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationUnallocatedDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"               |
+| `item_adjudicationUnallocatedDeductibleReasonCodeSystem`         | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationUnallocatedDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"             |
+| `item_adjudicationUnallocatedDeductibleReasonDesc`               | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationUnallocatedDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"             |
 | `item_adjudicationTaxAmount`                                     | `MONETARY`              | `NO`      | Amount of tax.                                                                                                                       |
 | `item_adjudicationTaxReasonCode`                                 | `STRING`                | `NO`      | Reason code for tax adjudication.                                                                                                    |
-| `item_adjudicationTaxReasonCodeSystem`                           | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationTaxReasonCode` is given. See "[Code Systems](#code-systems)"                                 |
-| `item_adjudicationTaxReasonDesc`                                 | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationTaxReasonCode` is given. See "[Code Systems](#code-systems)"                                 |
+| `item_adjudicationTaxReasonCodeSystem`                           | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationTaxReasonCode` is given. See "[Code Systems](#code-systems)"                               |
+| `item_adjudicationTaxReasonDesc`                                 | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationTaxReasonCode` is given. See "[Code Systems](#code-systems)"                               |
 | `item_adjudicationBenefitAmount`                                 | `MONETARY`              | `NO`      | Amount payable under the coverage.                                                                                                   |
 | `item_adjudicationBenefitReasonCode`                             | `STRING`                | `NO`      | Reason code for the benefit adjudication.                                                                                            |
-| `item_adjudicationBenefitReasonCodeSystem`                       | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationBenefitReasonCode` is given. See "[Code Systems](#code-systems)"                             |
-| `item_adjudicationBenefitReasonDesc`                             | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationBenefitReasonCode` is given. See "[Code Systems](#code-systems)"                             |
+| `item_adjudicationBenefitReasonCodeSystem`                       | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationBenefitReasonCode` is given. See "[Code Systems](#code-systems)"                           |
+| `item_adjudicationBenefitReasonDesc`                             | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationBenefitReasonCode` is given. See "[Code Systems](#code-systems)"                           |
 | `item_adjudicationMemberResponsibilityAmount`                    | `MONETARY`              | `NO`      | The amount the member is obligated to pay after adjudication.                                                                        |
 | `item_adjudicationMemberResponsibilityReasonCode`                | `STRING`                | `NO`      |                                                                                                                                      |
-| `item_adjudicationMemberResponsibilityReasonCodeSystem`          | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationMemberResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"                |
-| `item_adjudicationMemberResponsibilityReasonDesc`                | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationMemberResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"                |
+| `item_adjudicationMemberResponsibilityReasonCodeSystem`          | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationMemberResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"              |
+| `item_adjudicationMemberResponsibilityReasonDesc`                | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationMemberResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"              |
 | `item_adjudicationProviderResponsibilityAmount`                  | `MONETARY`              | `NO`      | The amount the provider is obligated to pay after adjudication.                                                                      |
 | `item_adjudicationProviderResponsibilityReasonCode`              | `STRING`                | `NO`      |                                                                                                                                      |
-| `item_adjudicationProviderResponsibilityReasonCodeSystem`        | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationProviderResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"              |
-| `item_adjudicationProviderResponsibilityReasonDesc`              | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationProviderResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"              |
+| `item_adjudicationProviderResponsibilityReasonCodeSystem`        | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationProviderResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"            |
+| `item_adjudicationProviderResponsibilityReasonDesc`              | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationProviderResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"            |
 | `item_adjudicationCOBResponsibilityAmount`                       | `MONETARY`              | `NO`      | The amount deferred to coordination of benefits.                                                                                     |
 | `item_adjudicationCOBResponsibilityReasonCode`                   | `STRING`                | `NO`      |                                                                                                                                      |
-| `item_adjudicationCOBResponsibilityReasonCodeSystem`             | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationCOBResponsibilityReasonCode`  is given. See "[Code Systems](#code-systems)"                  |
-| `item_adjudicationCOBResponsibilityReasonDesc`                   | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationCOBResponsibilityReasonCode`  is given. See "[Code Systems](#code-systems)"                  |
+| `item_adjudicationCOBResponsibilityReasonCodeSystem`             | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationCOBResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"                 |
+| `item_adjudicationCOBResponsibilityReasonDesc`                   | `STRING`                | `COND`    | **MUST** be provided if `item_adjudicationCOBResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"                 |
 | `item_errorCode_1`                                               | `STRING`                | `NO`      | Item processing error.                                                                                                               |
-| `item_errorCodeSystem_1`                                         | `STRING`                | `COND`    | **MUST** be provided if `item_errorCode_1` is given. See "[Code Systems](#code-systems)"                                               |
-| `item_errorDesc_1`                                               | `STRING`                | `COND`    | **MUST** be provided if `item_errorCode_1` is given. See "[Code Systems](#code-systems)"                                               |
+| `item_errorCodeSystem_1`                                         | `STRING`                | `COND`    | **MUST** be provided if `item_errorCode_1` is given. See "[Code Systems](#code-systems)"                                             |
+| `item_errorDesc_1`                                               | `STRING`                | `COND`    | **MUST** be provided if `item_errorCode_1` is given. See "[Code Systems](#code-systems)"                                             |
 | `header_adjudicationTotalSubmittedAmount`                        | `MONETARY`              | `COND`    | Total amount submitted for the line item. Required if claim processing is complete.                                                  |
 | `header_adjudicationTotalCopayAmount`                            | `MONETARY`              | `NO`      | Member copayment for the line item.                                                                                                  |
 | `header_adjudicationTotalCopayReasonCode`                        | `STRING`                | `NO`      |                                                                                                                                      |
-| `header_adjudicationTotalCopayReasonCodeSystem`                  | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalCopayReasonCode` is given. See "[Code Systems](#code-systems)"                        |
-| `header_adjudicationTotalCopayReasonDesc`                        | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalCopayReasonCode` is given. See "[Code Systems](#code-systems)"                        |
+| `header_adjudicationTotalCopayReasonCodeSystem`                  | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalCopayReasonCode` is given. See "[Code Systems](#code-systems)"                      |
+| `header_adjudicationTotalCopayReasonDesc`                        | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalCopayReasonCode` is given. See "[Code Systems](#code-systems)"                      |
 | `header_adjudicationTotalCoinsuranceAmount`                      | `MONETARY`              | `NO`      | Member coinsurance for the line item.                                                                                                |
 | `header_adjudicationTotalCoinsuranceReasonCode`                  | `STRING`                | `NO`      |                                                                                                                                      |
-| `header_adjudicationTotalCoinsuranceReasonCodeSystem`            | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalCoinsuranceReasonCode` is given. See "[Code Systems](#code-systems)"                  |
-| `header_adjudicationTotalCoinsuranceReasonDesc`                  | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalCoinsuranceReasonCode` is given. See "[Code Systems](#code-systems)"                  |
+| `header_adjudicationTotalCoinsuranceReasonCodeSystem`            | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalCoinsuranceReasonCode` is given. See "[Code Systems](#code-systems)"                |
+| `header_adjudicationTotalCoinsuranceReasonDesc`                  | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalCoinsuranceReasonCode` is given. See "[Code Systems](#code-systems)"                |
 | `header_adjudicationTotalEligibleAmount`                         | `MONETARY`              | `NO`      | The amount of the charge which is considered for adjudication. a.k.a, the allowed amount.                                            |
 | `header_adjudicationTotalEligibleReasonCode`                     | `STRING`                | `NO`      |                                                                                                                                      |
-| `header_adjudicationTotalEligibleReasonCodeSystem`               | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalEligibleReasonCode` is given. See "[Code Systems](#code-systems)"                     |
-| `header_adjudicationTotalEligibleReasonDesc`                     | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalEligibleReasonCode` is given. See "[Code Systems](#code-systems)"                     |
+| `header_adjudicationTotalEligibleReasonCodeSystem`               | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalEligibleReasonCode` is given. See "[Code Systems](#code-systems)"                   |
+| `header_adjudicationTotalEligibleReasonDesc`                     | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalEligibleReasonCode` is given. See "[Code Systems](#code-systems)"                   |
 | `header_adjudicationTotalDeductibleAmount`                       | `MONETARY`              | `NO`      | Amount deducted from eligible amount prior to adjudication.                                                                          |
 | `header_adjudicationTotalDeductibleReasonCode`                   | `STRING`                | `NO`      |                                                                                                                                      |
-| `header_adjudicationTotalDeductibleReasonCodeSystem`             | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"                   |
-| `header_adjudicationTotalDeductibleReasonDesc`                   | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"                   |
+| `header_adjudicationTotalDeductibleReasonCodeSystem`             | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"                 |
+| `header_adjudicationTotalDeductibleReasonDesc`                   | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"                 |
 | `header_adjudicationTotalUnallocatedDeductibleAmount`            | `MONETARY`              | `NO`      | Amount of deductible which could not be allocated to other line items.                                                               |
 | `header_adjudicationTotalUnallocatedDeductibleReasonCode`        | `STRING`                | `NO`      |                                                                                                                                      |
-| `header_adjudicationTotalUnallocatedDeductibleReasonCodeSystem`  | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalUnallocatedDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"        |
-| `header_adjudicationTotalUnallocatedDeductibleReasonDesc`        | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalUnallocatedDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"        |
+| `header_adjudicationTotalUnallocatedDeductibleReasonCodeSystem`  | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalUnallocatedDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"      |
+| `header_adjudicationTotalUnallocatedDeductibleReasonDesc`        | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalUnallocatedDeductibleReasonCode` is given. See "[Code Systems](#code-systems)"      |
 | `header_adjudicationTotalTaxAmount`                              | `MONETARY`              | `NO`      | Amount of tax.                                                                                                                       |
 | `header_adjudicationTotalTaxReasonCode`                          | `STRING`                | `NO`      |                                                                                                                                      |
-| `header_adjudicationTotalTaxReasonCodeSystem`                    | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalTaxReasonCode` is given. See "[Code Systems](#code-systems)"                          |
-| `header_adjudicationTotalTaxReasonDesc`                          | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalTaxReasonCode` is given. See "[Code Systems](#code-systems)"                          |
+| `header_adjudicationTotalTaxReasonCodeSystem`                    | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalTaxReasonCode` is given. See "[Code Systems](#code-systems)"                        |
+| `header_adjudicationTotalTaxReasonDesc`                          | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalTaxReasonCode` is given. See "[Code Systems](#code-systems)"                        |
 | `header_adjudicationTotalBenefitAmount`                          | `MONETARY`              | `NO`      | Amount payable under the coverage.                                                                                                   |
 | `header_adjudicationTotalBenefitReasonCode`                      | `STRING`                | `NO`      |                                                                                                                                      |
-| `header_adjudicationTotalBenefitReasonCodeSystem`                | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalBenefitReasonCode` is given. See "[Code Systems](#code-systems)"                      |
-| `header_adjudicationTotalBenefitReasonDesc`                      | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalBenefitReasonCode` is given. See "[Code Systems](#code-systems)"                      |
+| `header_adjudicationTotalBenefitReasonCodeSystem`                | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalBenefitReasonCode` is given. See "[Code Systems](#code-systems)"                    |
+| `header_adjudicationTotalBenefitReasonDesc`                      | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalBenefitReasonCode` is given. See "[Code Systems](#code-systems)"                    |
 | `header_adjudicationTotalMemberResponsibilityAmount`             | `MONETARY`              | `NO`      | The amount the member is obligated to pay after adjudication.                                                                        |
 | `header_adjudicationTotalMemberResponsibilityReasonCode`         | `STRING`                | `NO`      |                                                                                                                                      |
-| `header_adjudicationTotalMemberResponsibilityReasonCodeSystem`   | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalMemberResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"         |
-| `header_adjudicationTotalMemberResponsibilityReasonDesc`         | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalMemberResponsibilityReasonCodeSystem` is given. See "[Code Systems](#code-systems)"   |
+| `header_adjudicationTotalMemberResponsibilityReasonCodeSystem`   | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalMemberResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"       |
+| `header_adjudicationTotalMemberResponsibilityReasonDesc`         | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalMemberResponsibilityReasonCodeSystem` is given. See "[Code Systems](#code-systems)" |
 | `header_adjudicationTotalProviderResponsibilityAmount`           | `MONETARY`              | `NO`      | The amount the provider is obligated to pay after adjudication.                                                                      |
 | `header_adjudicationTotalProviderResponsibilityReasonCode`       | `STRING`                | `NO`      |                                                                                                                                      |
-| `header_adjudicationTotalProviderResponsibilityReasonCodeSystem` | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalProviderResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"       |
-| `header_adjudicationTotalProviderResponsibilityReasonDesc`       | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalProviderResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"       |
+| `header_adjudicationTotalProviderResponsibilityReasonCodeSystem` | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalProviderResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"     |
+| `header_adjudicationTotalProviderResponsibilityReasonDesc`       | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalProviderResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"     |
 | `header_adjudicationTotalCOBResponsibilityAmount`                | `MONETARY`              | `NO`      | The amount deferred to coordination of benefits.                                                                                     |
 | `header_adjudicationTotalCOBResponsibilityReasonCode`            | `STRING`                | `NO`      |                                                                                                                                      |
-| `header_adjudicationTotalCOBResponsibilityReasonCodeSystem`      | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalCOBResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"            |
-| `header_adjudicationTotalCOBResponsibilityReasonDesc`            | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalCOBResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"            |
+| `header_adjudicationTotalCOBResponsibilityReasonCodeSystem`      | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalCOBResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"          |
+| `header_adjudicationTotalCOBResponsibilityReasonDesc`            | `STRING`                | `COND`    | **MUST** be provided if `header_adjudicationTotalCOBResponsibilityReasonCode` is given. See "[Code Systems](#code-systems)"          |
 
 #### Workflow Status
 
@@ -558,7 +551,7 @@ The workflow status is an optional field that provides a more granular status of
 Identifier systems specify the issuing authority for a given identifier (e.g., a government entity). A canonical URI is provided to specify the system.
 
 | Name                                                           | Relevant Fields      | URI                                                                       |
-|-------------------------------------------------------------- |-------------------- |------------------------------------------------------------------------- |
+| -------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------- |
 | United States National Provider Identifier (NPI)               | Provider Identifiers | <http://terminology.hl7.org/NamingSystem/npi>                             |
 | United States Employer Identification Number (EIN, TIN, USEIN) | Provider Identifiers | <http://terminology.hl7.org/NamingSystem/USEIN>                           |
 | NCPDP Provider Identification Number (NCPDP)                   | Provider Identifiers | <http://terminology.hl7.org/CodeSystem/NCPDPProviderIdentificationNumber> |
@@ -568,7 +561,7 @@ The sender **MUST NOT** send a system URI unless either:
 1. The URI belongs to an [HL7 published artifact](https://terminology.hl7.org/6.5.0/artifacts.html#4) as of the HL7 terminology release v6.5.0
 2. The URI is in the HL7 OID registry.
 3. The URI is in the table above.
-4. The URI has been minted by Empara, and given to the sender.
+4. The URI has been minted by Opyn, and given to the sender.
 
 The sender **MAY** request a canonical URI be minted for their identifier system if it is not recognized by HL7, and they cannot adapt to an HL7 identifier system.
 
@@ -577,7 +570,7 @@ The sender **MAY** request a canonical URI be minted for their identifier system
 Code systems specify the standard or issuing authority for a given code.
 
 | Name                                     | Relevant Fields                          | URI                                                          |
-|---------------------------------------- |---------------------------------------- |------------------------------------------------------------ |
+| ---------------------------------------- | ---------------------------------------- | ------------------------------------------------------------ |
 | ICD-10                                   | Diagnosis Codes                          | <http://hl7.org/fhir/sid/icd-10>                             |
 | HCFA Procedure Codes (HCPCS)             | Procedure Codes, Product or Service Code | <http://terminology.hl7.org/CodeSystem/HCPCS-all-codes>      |
 | Current Procedural Terminology (CPT®)    | Procedure Codes                          | <http://www.ama-assn.org/go/cpt>                             |
@@ -594,11 +587,11 @@ The sender **MUST NOT** send a system URI unless either:
 1. The URI belongs to an [HL7 published artifact](https://terminology.hl7.org/6.5.0/artifacts.html#3) as of the HL7 terminology release v6.5.0
 2. The URI is in the HL7 OID registry.
 3. The URI is in the table above.
-4. The URI has been minted by Empara, and given to the sender.
+4. The URI has been minted by Opyn, and given to the sender.
 
 The sender **MAY** request a canonical URI be minted for their code system if it is not recognized by HL7, and they cannot adapt to an HL7 code system.
 
-Because Empara does not (at present) maintain a comprehensive internal library of all possible code descriptions, the sender **MUST** supply a human-readable description for every code provided, using the corresponding `...Desc` field in the schemas.
+Because Opyn does not (at present) maintain a comprehensive internal library of all possible code descriptions, the sender **MUST** supply a human-readable description for every code provided, using the corresponding `...Desc` field in the schemas.
 
 ### Data Nullification
 

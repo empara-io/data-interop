@@ -1,16 +1,17 @@
 # Eligibility EDI Specification
 
 **Inbound | Structured Format**  
-Transmission from Partner Organization to Empara
+Transmission from Partner Organization to Opyn Engage
 
 ## Revision History
 
-| Version | Last Updated     |
-| ------- | ---------------- |
-| 1.4.1   | November 3, 2026 |
-| 1.3     | October 2, 2024  |
+| Version | Change Summary           | Last Updated      |
+| ------- | ------------------------ | ----------------- |
+| 1.5     | Updated destination path | December 16, 2026 |
+| 1.4.1   |                          | November 3, 2026  |
+| 1.3     |                          | October 2, 2024   |
 
-**Eligibility Transmission from Partner Organization to Empara**
+**Eligibility Transmission from Partner Organization to Opyn**
 
 ## Overview
 
@@ -25,7 +26,7 @@ The eligibility file is used to communicate member participation in one or more 
 
 ### File Name Convention
 
-During implementation, Empara will provide the 'EligibilityProviderCode' to be used in the file name. Eligibility files must be tab-delimited with either a .tsv or .txt extension. Files sent by the provider must follow one of these naming conventions:
+During implementation, Opyn will provide the 'EligibilityProviderCode' to be used in the file name. Eligibility files must be tab-delimited with either a .tsv or .txt extension. Files sent by the provider must follow one of these naming conventions, with an additional part index when using [file chunking](#file-chunking):
 
 - **File per Member Group (preferred)**
   - Eligibility records are divided into multiple files based on the member group.
@@ -36,15 +37,49 @@ During implementation, Empara will provide the 'EligibilityProviderCode' to be u
   - A single file contains the eligibility records for all member groups.
   - **Filename:** `<EligibilityProviderCode>_elig_YYYYMMDD.tsv`
 
+### File Chunking
+
+If an eligibility file is expected to exceed 100MB or 1 million rows, it is **RECOMMENDED** to split the file into multiple parts, or "chunks". Chunking applies to either naming convention above: each set of parts represents one member group's file or one eligibility provider's file, respectively.
+
+Append a sequential part index (`_01`, `_02`, through `_[n]`) before the file extension. Each part must be tab-delimited and include a header row with the same columns in the same order. The examples below use `.tsv`; `.txt` is also supported.
+
+**File per Member Group**
+
+```text
+toOpyn/eligibility/
+  <EligibilityProviderCode>_<MemberGroupId>_elig_YYYYMMDD_01.tsv
+  <EligibilityProviderCode>_<MemberGroupId>_elig_YYYYMMDD_02.tsv
+  ...
+  <EligibilityProviderCode>_<MemberGroupId>_elig_YYYYMMDD_[n].tsv
+  <EligibilityProviderCode>_<MemberGroupId>_elig_YYYYMMDD.ready
+```
+
+**File per Eligibility Provider**
+
+```text
+toOpyn/eligibility/
+  <EligibilityProviderCode>_elig_YYYYMMDD_01.tsv
+  <EligibilityProviderCode>_elig_YYYYMMDD_02.tsv
+  ...
+  <EligibilityProviderCode>_elig_YYYYMMDD_[n].tsv
+  <EligibilityProviderCode>_elig_YYYYMMDD.ready
+```
+
+If the provider chooses to split files, this **MUST** be communicated to Opyn beforehand, ideally during implementation. The provider **MUST** adopt one convention for file submission (either single or chunked files) and apply it consistently. A mix of both conventions **MUST NOT** be used.
+
+For each set of split files, a `.ready` file with the same base name as the split files (without the part index or data-file extension) **MUST** be sent to the same directory after all parts have been transmitted. This indicates that the complete set is ready for processing. The `.ready` file **SHOULD** be empty, as its contents are not read.
+
+Opyn's pipelines scan each directory once per day; the scan concludes for the day once the first file (or `.ready` file for chunked submissions) is detected.
+
 ## Transmission
 
-Empara offers a secure file transfer protocol (SFTP) site for file exchanges, with sign-in credentials provided during implementation. The SFTP site is configured with drop folders for eligibility, accumulators, and claims.
+Opyn offers a secure file transfer protocol (SFTP) site for file exchanges, with sign-in credentials provided during implementation. The SFTP site is configured with drop folders for eligibility, accumulators, and claims.
 
 Below is an example of the SFTP site structure:
 
 - **SFTP Root Folder**
-  - `fromEmpara`
-  - `toEmpara`
+  - `fromOpyn`
+  - `toOpyn`
     - `accumulators`
     - `claims`
     - `eligibility`
@@ -96,21 +131,21 @@ Each eligibility file must contain the following fields:
 | `memberGroupStartDate`     | TIMESTAMP | N           |     |     |                                                                                         | ISO-8601 UTC format (`YYYY-MM-DDTHH:MM:SSZ`).                                                                                                                                                                                                                                                                    |
 | `memberGroupEndDate`       | TIMESTAMP | N           |     |     |                                                                                         | ISO-8601 UTC format (`YYYY-MM-DDTHH:MM:SSZ`).                                                                                                                                                                                                                                                                    |
 | `transactionDate`          | TIMESTAMP | Y           |     |     |                                                                                         | The timestamp the record is sent/transacted. ISO-8601 UTC format (`YYYY-MM-DDTHH:MM:SSZ`).                                                                                                                                                                                                                       |
-| `externalMemberId`         | STRING    | N           |     |     |                                                                                         | Unique identifier for the member which was provided by Empara in augmented eligibility implementations.                                                                                                                                                                                                          |
-| `externalSubscriberId`     | STRING    | N           |     |     |                                                                                         | Unique identifier for the member which was provided by Empara in augmented eligibility implementations.                                                                                                                                                                                                          |
+| `externalMemberId`         | STRING    | N           |     |     |                                                                                         | Unique identifier for the member which was provided by Opyn in augmented eligibility implementations.                                                                                                                                                                                                            |
+| `externalSubscriberId`     | STRING    | N           |     |     |                                                                                         | Unique identifier for the member which was provided by Opyn in augmented eligibility implementations.                                                                                                                                                                                                            |
 
 _\* At least one of `ssn` or `personNumber` must be provided per row. Rows with neither will be quarantined._
 
 ### Member Identification
 
-Empara supports two methods of identifying a person on an eligibility record. A provider uses one method consistently for the duration of an implementation; the choice is agreed during implementation.
+Opyn supports two methods of identifying a person on an eligibility record. A provider uses one method consistently for the duration of an implementation; the choice is agreed during implementation.
 
 - **SSN-based.** Populate `ssn` and `subscriberSsn`. Leave `personNumber` and `subscriberPersonNumber` empty.
 - **Person-number-based.** Populate `personNumber` and `subscriberPersonNumber`. Leave `ssn` and `subscriberSsn` empty.
 
 When using person numbers:
 
-- `personNumber` must be **unique within the member group (`memberGroupId`)**. It is not required to be unique across member groups, and Empara does not treat the same value in two different member groups as the same person.
+- `personNumber` must be **unique within the member group (`memberGroupId`)**. It is not required to be unique across member groups, and Opyn does not treat the same value in two different member groups as the same person.
 - `personNumber` must be **immutable** for the life of the person's relationship with the member group. Reassigning a person number to a different individual, or issuing a new person number to the same individual, will be interpreted as a different person.
 - `subscriberPersonNumber` must be identical on every record belonging to the same family, including the subscriber's own record.
 
@@ -118,7 +153,7 @@ When using person numbers:
 
 ### Multiple Plan Administrators
 
-A provider that sends eligibility on behalf of more than one plan administrator must populate `planAdministratorId` on every record. Each value is agreed with Empara during implementation and must be registered before the first file containing it is sent; records carrying an unrecognized `planAdministratorId` cannot be matched and will be quarantined.
+A provider that sends eligibility on behalf of more than one plan administrator must populate `planAdministratorId` on every record. Each value is agreed with Opyn during implementation and must be registered before the first file containing it is sent; records carrying an unrecognized `planAdministratorId` cannot be matched and will be quarantined.
 
 Providers sending data for a single plan administrator may omit the column.
 

@@ -1,15 +1,16 @@
 # Accumulator EDI Specification
 
 **Inbound | Structured Format**  
-Transmission from Partner Organization to Empara
+Transmission from Partner Organization to Opyn Engage
 
 ## Revision History
 
-| Version | Last Updated    |
-|---------|-----------------|
-| 1.0     | June 12, 2024   |
-| 1.1     | August 22, 2025 |
-| 1.2     | August 12, 2026 |
+| Version | Change Summary           | Last Updated      |
+| ------- | ------------------------ | ----------------- |
+| 1.3     | Updated destination path | December 16, 2026 |
+| 1.2     |                          | August 12, 2026   |
+| 1.1     |                          | August 22, 2025   |
+| 1.0     |                          | June 12, 2024     |
 
 ## Overview
 
@@ -17,7 +18,7 @@ The accumulator file is used to communicate the amounts that have accrued toward
 
 ## Data Exchange
 
-All files must be exchanged via the secure file transfer protocol (SFTP). It is recommended to use an SFTP service hosted by Empara as the exchange point, but connections to a partner-hosted SFTP server can be accommodated if necessary.
+All files must be exchanged via the secure file transfer protocol (SFTP). It is recommended to use an SFTP service hosted by Opyn as the exchange point, but connections to a partner-hosted SFTP server can be accommodated if necessary.
 
 ### SFTP Path Structure
 
@@ -25,16 +26,16 @@ Below is an example of the SFTP site's structure:
 
 ```text
 .
-├── fromEmpara/
+├── fromOpyn/
 │   ├── ...
-└── toEmpara/
+└── toOpyn/
     ├── accumulators/
     │   ├── [prefix]_accum_[YYYYMMDD].tsv
     │   └── ...
     └── ...
 ```
 
-The directory relevant to this specification is `toEmpara/accumulators`.
+The directory relevant to this specification is `toOpyn/accumulators`.
 
 ### File Chunking
 
@@ -42,9 +43,9 @@ If a file is expected to exceed 100MB or 1 million rows, it is recommended to sp
 
 ```text
 .
-├── fromEmpara/
+├── fromOpyn/
 │   ├── ...
-└── toEmpara/
+└── toOpyn/
     ├── accumulators/
     │   ├── [prefix]_accum_[YYYYMMDD]_01.tsv
     │   ├── [prefix]_accum_[YYYYMMDD]_02.tsv
@@ -55,9 +56,9 @@ If a file is expected to exceed 100MB or 1 million rows, it is recommended to sp
     └── ...
 ```
 
-If the sender chooses to split files, this must be communicated to Empara beforehand, ideally during implementation. The sender must adopt one convention for file submission (either single or chunked files) and apply it consistently. A mix of both conventions must not be used.
+If the sender chooses to split files, this must be communicated to Opyn beforehand, ideally during implementation. The sender must adopt one convention for file submission (either single or chunked files) and apply it consistently. A mix of both conventions must not be used.
 
-For split files, a .ready file with the same base name as the split files (without the _[n] index) must be sent to indicate that all file parts have been transmitted and are ready for processing. This file should be empty, as its contents are not read. Empara's pipelines scans each directory once per day; the scan concludes for the day once the first file (or .ready file) is detected.
+For split files, a .ready file with the same base name as the split files (without the \_[n] index) must be sent to indicate that all file parts have been transmitted and are ready for processing. This file should be empty, as its contents are not read. Opyn's pipelines scans each directory once per day; the scan concludes for the day once the first file (or .ready file) is detected.
 
 #### Ad-hoc File Exchange
 
@@ -65,9 +66,9 @@ For file submissions that occur outside of the regular schedule, such as for err
 
 ```text
 .
-├── fromEmpara/
+├── fromOpyn/
 │   ├── ...
-└── toEmpara/
+└── toOpyn/
     ├── accumulators/
     │   ├── [prefix]_accum_[YYYYMMDD]_adhoc_01.tsv
     │   ├── [prefix]_accum_[YYYYMMDD]_adhoc_01_reason.txt
@@ -78,15 +79,15 @@ For file submissions that occur outside of the regular schedule, such as for err
     └── ...
 ```
 
-The number in the file name is a counter to accommodate multiple ad-hoc files on the same date. A corresponding _reason.txt file SHOULD be provided to briefly describe the reason for the ad-hoc submission. A simple description is acceptable, though detailed explanations are preferred to support auditing and data lineage.
+The number in the file name is a counter to accommodate multiple ad-hoc files on the same date. A corresponding \_reason.txt file SHOULD be provided to briefly describe the reason for the ad-hoc submission. A simple description is acceptable, though detailed explanations are preferred to support auditing and data lineage.
 
 If ad-hoc files need to be split, the following convention SHOULD be applied:
 
 ```
 .
-├── fromEmpara/
+├── fromOpyn/
 │   ├── ...
-└── toEmpara/
+└── toOpyn/
     ├── accumulators/
     │   ├── [prefix]_accum_[YYYYMMDD]_adhoc_01_part_01.tsv
     │   ├── [prefix]_accum_[YYYYMMDD]_adhoc_01_part_02.tsv
@@ -100,11 +101,11 @@ If ad-hoc files need to be split, the following convention SHOULD be applied:
     └── ...
 ```
 
-A .ready file is not necessary for ad-hoc submissions, as they are not subject to automated processing. The sender MUST notify Empara directly via email whenever an ad-hoc file is submitted.
+A .ready file is not necessary for ad-hoc submissions, as they are not subject to automated processing. The sender MUST notify Opyn directly via email whenever an ad-hoc file is submitted.
 
 ### Naming Conventions
 
-The file naming convention is `[prefix]_[file_type]_[YYYYMMDD].tsv` for single files, and `[prefix]_[file_type]_[YYYYMMDD]_[k].tsv` for chunked files. The prefix is a unique identifier assigned to the trading partner by Empara during implementation. The [YYYYMMDD] portion MUST correspond to the date the file is transmitted.
+The file naming convention is `[prefix]_[file_type]_[YYYYMMDD].tsv` for single files, and `[prefix]_[file_type]_[YYYYMMDD]_[k].tsv` for chunked files. The prefix is a unique identifier assigned to the trading partner by Opyn during implementation. The [YYYYMMDD] portion MUST correspond to the date the file is transmitted.
 
 For example, for a company named "Contoso Benefit Administrators (CBA)" with an assigned ID of contoso, the file names would be `contoso_accum_20250401.tsv` and `contoso_accum_20250401.tsv` These files should include data for all relevant member groups for the implementation.
 
@@ -133,7 +134,7 @@ Files should use a UTF-8 character encoding without a the order mark (BOM) and s
 Each accumulator file must include the following fields:
 
 | Column            | Type        | Required | Min | Max | Range of Values                                                                                                                                                                                                                             | Description                                                                                                |
-|:------------------|:------------|:---------|:----|:----|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:-----------------------------------------------------------------------------------------------------------|
+| :---------------- | :---------- | :------- | :-- | :-- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------- |
 | `subscriberId`    | STRING      | N        |     |     |                                                                                                                                                                                                                                             | The ID of the subscriber with whom the member is associated.                                               |
 | `memberId`        | STRING      | Y        |     |     |                                                                                                                                                                                                                                             | The ID of the member to whom the accumulator is applied.                                                   |
 | `personCode`      | STRING      | N        |     |     |                                                                                                                                                                                                                                             | The person code of the member.                                                                             |
