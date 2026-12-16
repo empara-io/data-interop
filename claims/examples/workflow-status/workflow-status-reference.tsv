@@ -1,0 +1,18 @@
+code	displayName	description	outcome	decision
+NEW	Received	The claim has been entered into the system and is securely queued to begin the formal evaluation and adjudication process.	queued	pending
+AUDT	Under Review	The claim is currently undergoing standard quality or administrative review to verify coverage details and ensure accurate processing.	partial	pending
+AUFN	Under Extended Review	The claim is undergoing a detailed administrative review. Processing is active while additional specific record details are evaluated.	partial	pending
+SEND	Processing (Pricing Review)	The claim has been batched and is being prepared for network fee and network pricing evaluation.	partial	pending
+SENT	Processing (Pricing Review)	The claim is currently undergoing network fee scheduling and contract pricing evaluation.	partial	pending
+HOLD	On Hold - Awaiting Information	Processing is temporarily paused. The claim is waiting for necessary documentation, plan updates, or additional information to be completed.	partial	pending
+COMP	Approved - Finalizing Payment	Adjudication is complete, and the claim has been approved. It is currently held in the financial queue awaiting the next scheduled payment release.	partial	approved
+VOUC	Payment Scheduled	The claim has been fully processed and approved. Funding has been allocated, and payment issuance is actively being finalized.	partial	approved
+PAID	Processed	The claim has completed its entire lifecycle and has been finalized and released. This status includes both fully paid lines and zero-dollar/denied lines that have been officially closed.	complete	approved
+DUPL	Duplicate - Reviewing	The system has identified this as a duplicate of an existing submission. It is undergoing administrative verification against the original record before release.	partial	pending
+DUPO	Closed - Duplicate Submission	The claim has been officially closed because it is a duplicate of a previously received and processed claim submission.	error	denied
+DONE	Administratively Closed	The claim record has been removed from active inventory and closed without further action. No payment or output will be generated for this specific record.	complete	approved
+ERR	Cancelled	This claim submission has been canceled or voided and will be removed from active system records during the next maintenance window.	error	denied
+PROC	Approved - Finalizing Payment	The claim has been fully reviewed and approved. It is currently queued in the financial system awaiting the next scheduled payment release generation.	complete	approved
+PMNT	Payment Issued	The claim has been approved and payment has been officially issued via check or electronic funds transfer (EFT). Please allow standard banking or mailing delivery timelines for processing.	complete	approved
+CLRD	Payment Finalized	Confirmation has been received that the issued check has been successfully cashed or the electronic funds transfer (EFT) has settled with the payee's financial institution.	complete	approved
+VOID	Payment Canceled	The payment previously issued for this claim has been officially canceled or voided. No funds have been disbursed, and the transaction record is closed.	complete	approved
